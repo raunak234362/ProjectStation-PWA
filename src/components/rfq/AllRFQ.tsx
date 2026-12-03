@@ -22,6 +22,33 @@ const getRFQStatus = (row: any) => {
   return wbtStatus && wbtStatus !== "RECEIVED" ? wbtStatus : status;
 };
 
+const getRFQStatusBadgeClass = (statusKey: string, label: string) => {
+  if (label === "WBT Submitted" || statusKey === "WBT_SUBMITTED") {
+    return "bg-teal-100 text-teal-800 border-teal-300";
+  }
+  switch (statusKey) {
+    case "AWARDED":
+      return "bg-emerald-100 text-emerald-800 border-emerald-300";
+    case "SENT":
+      return "bg-blue-100 text-blue-800 border-blue-300";
+    case "IN_REVIEW":
+      return "bg-amber-100 text-amber-800 border-amber-300";
+    case "REVISE":
+    case "CLARIFICATION_REQUIRED":
+    case "RE_ESTIMATION_REQUESTED":
+      return "bg-orange-100 text-orange-800 border-orange-300";
+    case "REJECTED":
+      return "bg-red-100 text-red-800 border-red-300";
+    case "CLOSED":
+      return "bg-slate-200 text-slate-700 border-slate-300";
+    case "PENDING":
+    case "RECEIVED":
+      return "bg-indigo-100 text-indigo-800 border-indigo-300";
+    default:
+      return "bg-gray-100 text-gray-800 border-gray-300";
+  }
+};
+
 const isTrue = (value: unknown) =>
   value === true ||
   (typeof value === "string" && value.trim().toLowerCase() === "true");
@@ -343,7 +370,7 @@ const AllRFQ = ({ rfq }: { rfq?: RFQItem[] }) => {
       header: "Status",
       accessorFn: getRFQStatus,
       cell: ({ getValue, row }: any) => {
-        const val = getValue() as string;
+        const val = (getValue() as string) || "";
         let label = "";
         if (val === "AWARDED") {
           label = isMTORequest(row.original) ? "WBT Submitted" : "Awarded";
@@ -354,10 +381,13 @@ const AllRFQ = ({ rfq }: { rfq?: RFQItem[] }) => {
         } else if (val === "REVISE") {
           label = "Revise";
         } else {
-          label = val?.replace("_", " ") || "—";
+          label = val ? val.replaceAll("_", " ") : "—";
         }
+        const badgeColorClass = getRFQStatusBadgeClass(val, label);
         return (
-          <span className="px-3 py-1 text-[10px] md:text-sm  uppercase tracking-normal text-center bg-[#d3f5c4] rounded-xl text-black">
+          <span
+            className={`inline-block px-3 py-1 text-[10px] md:text-xs font-bold uppercase tracking-wide text-center rounded-xl border whitespace-nowrap ${badgeColorClass}`}
+          >
             {label}
           </span>
         );
