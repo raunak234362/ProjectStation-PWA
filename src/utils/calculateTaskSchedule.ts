@@ -308,3 +308,101 @@ export function calculateTaskSchedule({
     isOverdue: false,
   };
 }
+
+export interface MilestoneDelayDetail {
+  id: string;
+  label: string;
+  reason: string;
+  hasDateChange: boolean;
+  previousApprovalDate: string | null;
+  currentApprovalDate: string | null;
+  dateShiftDays: number;
+  plusDays: number;
+  isOverdue: boolean;
+  percent: number;
+  isWaitingOnRfi: boolean;
+  latestVersionNumber: number | null;
+  latestVersionUpdatedAt: string | null;
+  milestone: Record<string, any>;
+}
+
+/**
+ * Extracts active/unsubmitted milestones that have a delay reason,
+ * a submittal date change across versions, or a DELAY status.
+ */
+export function getMilestoneDelayDetails(
+  milestones: Array<Record<string, any>> = [],
+  currentDate: DateInput = new Date(),
+): MilestoneDelayDetail[] {
+  if (!Array.isArray(milestones) || milestones.length === 0) return [];
+
+  const details: MilestoneDelayDetail[] = [];
+
+  milestones.forEach((ms, index) => {
+    const schedule = resolveMilestoneSchedule(ms, currentDate);
+    if (schedule.isSubmitted) return;
+
+    const reason = String(ms?.reason || "").trim();
+    const isDelayStatus =
+      String(ms?.status || "").trim().toUpperCase() === "DELAY";
+
+    const versions = Array.isArray(ms?.versions)
+      ? [...ms.versions].sort(
+          (a, b) =>
+            Number(a?.versionNumber ?? 0) - Number(b?.versionNumber ?? 0) ||
+            new Date(a?.createdAt || 0).getTime() -
+              new Date(b?.createdAt || 0).getTime(),
+        )
+      : [];
+
+    const latestVersion =
+      versions.length > 0 ? versions[versions.length - 1] : null;
+    const currentApprovalRaw =
+      ms?.approvalDate ??
+      ms?.ApprovalDate ??
+      latestVersion?.approvalDate ??
+      null;
+    const prevVersionWithDate =
+      versions.length > 1 ? versions[versions.length - 2]?.approvalDate : null;
+
+    let hasDateChange = false;
+    let dateShiftDays = 0;
+    if (
+      isValidDateInput(prevVersionWithDate) &&
+      isValidDateInput(currentApprovalRaw)
+    ) {
+      const prevDay = toUtcStartOfDayMs(prevVersionWithDate);
+      const currDay = toUtcStartOfDayMs(currentApprovalRaw);
+      dateShiftDays = differenceInUtcDays(currDay, prevDay);
+      hasDateChange = dateShiftDays !== 0;
+    }
+
+    if (!reason && !hasDateChange && !isDelayStatus) return;
+
+    const subject = String(ms?.subject || ms?.name || `Milestone ${index + 1}`);
+    const label = ms?.subSubject ? `${subject} - ${ms.subSubject}` : subject;
+
+    details.push({
+      id: String(ms?.id ?? ms?._id ?? index),
+      label,
+      reason,
+      hasDateChange,
+      previousApprovalDate: prevVersionWithDate
+        ? String(prevVersionWithDate)
+        : null,
+      currentApprovalDate: currentApprovalRaw ? String(currentApprovalRaw) : null,
+      dateShiftDays,
+      plusDays: schedule.plusDays,
+      isOverdue: schedule.isOverdue,
+      percent: schedule.taskPercent,
+      isWaitingOnRfi: /\brfi\b/i.test(reason),
+      latestVersionNumber: latestVersion?.versionNumber ?? null,
+      latestVersionUpdatedAt: latestVersion?.createdAt
+        ? String(latestVersion.createdAt)
+        : null,
+      milestone: ms,
+    });
+  });
+
+  return details;
+}

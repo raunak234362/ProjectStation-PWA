@@ -46,7 +46,7 @@ const ActionListModal: React.FC<ActionListModalProps> = ({
     "connection_designer_engineer",
     "connection_designer_admin",
   ].includes(rawRole.toLowerCase());
-  const [rfqSubTab, setRfqSubTab] = useState<"MTO" | "DETAILING">("MTO");
+  const [rfqSubTab, setRfqSubTab] = useState<"ALL" | "MTO" | "DETAILING">("ALL");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [dateFilter, setDateFilter] = useState("all");
@@ -75,8 +75,8 @@ const ActionListModal: React.FC<ActionListModalProps> = ({
     if (!data) return [];
     let result = [...data];
 
-    // Filter by RFQ Sub-tab (MTO vs Detailing) for Client Admin in PENDING_RFQ
-    if (type === "PENDING_RFQ" && isClientAdmin) {
+    // Filter by RFQ Sub-tab (ALL vs MTO vs Detailing) for Client Admin in PENDING_RFQ
+    if (type === "PENDING_RFQ" && isClientAdmin && rfqSubTab !== "ALL") {
       result = result.filter((item) => {
         const hasMTO = !!(item.MTOManual || item.mtoStickModelEnabled || item.isMTOStickModel || item.MTOStickModel || item.MTOValue);
         const hasDetailing = !!(item.detailingMain || item.detailingMisc || item.connectionDesign || item.customerDesign || item.miscDesign);
@@ -574,8 +574,28 @@ const ActionListModal: React.FC<ActionListModalProps> = ({
             </button>
           </div>
 
-          {/* Bottom Row: Search, Date Filter, and Download CSV Button */}
-          <div className="flex flex-wrap items-center gap-3 w-full justify-start md:justify-end">
+          {/* Bottom Row: Type Filter, Search, Date Filter, and Download CSV Button */}
+          <div className="flex flex-wrap items-center gap-3 w-full justify-start">
+            {/* Tabs for client admin inside PENDING_RFQ */}
+            {type === "PENDING_RFQ" && isClientAdmin && (
+              <div className="flex bg-gray-100 p-1 rounded-none border border-black/10 shrink-0">
+                {(["ALL", "MTO", "DETAILING"] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setRfqSubTab(tab)}
+                    className={`px-4 py-1.5 rounded-none text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                      rfqSubTab === tab
+                        ? "bg-white text-black shadow-sm"
+                        : "text-gray-500 hover:text-black"
+                    }`}
+                  >
+                    {tab === "DETAILING" ? "Detailing" : tab}
+                  </button>
+                ))}
+              </div>
+            )}
+
             {/* Search Input */}
             <div className="relative group w-full sm:w-auto">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within:text-green-600 transition-colors" />
@@ -662,37 +682,10 @@ const ActionListModal: React.FC<ActionListModalProps> = ({
               Download CSV
             </button>
 
-            {/* Tabs for client admin inside PENDING_RFQ */}
-            {type === "PENDING_RFQ" && isClientAdmin && (
-              <div className="flex bg-gray-100 p-1 rounded-none border border-black/10 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setRfqSubTab("MTO")}
-                  className={`px-4 py-1.5 rounded-none text-xs font-bold uppercase tracking-wider transition-all ${
-                    rfqSubTab === "MTO"
-                      ? "bg-white text-black shadow-sm"
-                      : "text-gray-500 hover:text-black"
-                  }`}
-                >
-                  MTO
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRfqSubTab("DETAILING")}
-                  className={`px-4 py-1.5 rounded-none text-xs font-bold uppercase tracking-wider transition-all ${
-                    rfqSubTab === "DETAILING"
-                      ? "bg-white text-black shadow-sm"
-                      : "text-gray-500 hover:text-black"
-                  }`}
-                >
-                  Detailing
-                </button>
-              </div>
-            )}
-
-            {(searchTerm || dateFilter !== "all") && (
+            {(searchTerm || dateFilter !== "all" || rfqSubTab !== "ALL") && (
               <button
                 onClick={() => {
+                  setRfqSubTab("ALL");
                   setSearchTerm("");
                   setDateFilter("all");
                   setStartDate("");

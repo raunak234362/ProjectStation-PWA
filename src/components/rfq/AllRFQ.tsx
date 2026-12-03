@@ -357,7 +357,7 @@ const AllRFQ = ({ rfq }: { rfq?: RFQItem[] }) => {
           label = val?.replace("_", " ") || "—";
         }
         return (
-          <span className="px-3 py-1 text-[10px] md:text-sm  uppercase tracking-normal bg-[#b8ef9e] rounded-lg text-black">
+          <span className="px-3 py-1 text-[10px] md:text-sm  uppercase tracking-normal text-center bg-[#d3f5c4] rounded-xl text-black">
             {label}
           </span>
         );
@@ -419,6 +419,23 @@ const AllRFQ = ({ rfq }: { rfq?: RFQItem[] }) => {
       {/* Premium Header Controls */}
       <div className="mb-10 flex flex-col gap-6">
         <div className="flex flex-wrap items-center gap-4">
+          {/* Type Toggle */}
+          <div className="flex items-center gap-2">
+            {['ALL', 'MTO', 'DETAILING'].map((type) => (
+              <button
+                key={type}
+                onClick={() => setSelectedType(type as any)}
+                className={`flex items-center justify-center px-6 py-2 rounded-lg text-sm font-bold uppercase tracking-tight transition-all border-2 ${
+                  selectedType === type
+                    ? 'bg-green-50 text-black border-green-700/80 shadow-sm'
+                    : 'bg-gray-100 text-black border-black/10 hover:border-black/20'
+                }`}
+              >
+                {type}
+              </button>
+            ))}
+          </div>
+
           {/* Search Bar */}
           <div className="relative group max-w-sm flex-1 min-w-[200px]">
             <div className="absolute -inset-1 bg-gradient-to-r from-green-100 to-emerald-100 rounded-xl blur-sm opacity-25 group-hover:opacity-40 transition-all duration-1000"></div>
@@ -466,23 +483,6 @@ const AllRFQ = ({ rfq }: { rfq?: RFQItem[] }) => {
               </option>
             ))}
           </select>
-
-          {/* Type Toggle */}
-          <div className="flex items-center gap-2 ml-auto mr-6">
-              {['ALL', 'MTO', 'DETAILING'].map((type) => (
-                <button
-                  key={type}
-                  onClick={() => setSelectedType(type as any)}
-                  className={`flex items-center justify-center px-6 py-2 rounded-lg text-sm font-bold uppercase tracking-tight transition-all border-2 ${
-                    selectedType === type
-                      ? 'bg-green-50 text-black border-green-700/80 shadow-sm'
-                      : 'bg-gray-100 text-black border-black/10 hover:border-black/20'
-                  }`}
-                >
-                  {type}
-                </button>
-              ))}
-            </div>
 
             {/* Status Tabs */}
             {/* <div className="flex items-center gap-2">

@@ -23,7 +23,10 @@ import { formatDateTime } from "../../../utils/dateUtils";
 import AddSubmittal from "../../submittals/AddSubmittals";
 import { useDispatch } from "react-redux";
 import { setMilestonesForProject } from "../../../store/milestoneSlice";
-import { resolveMilestoneSchedule } from "../../../utils/calculateTaskSchedule";
+import {
+  getMilestoneDelayDetails,
+  resolveMilestoneSchedule,
+} from "../../../utils/calculateTaskSchedule";
 import TaskScheduleProgress from "../TaskScheduleProgress";
 
 const InfoCard = ({
@@ -65,6 +68,8 @@ interface Milestone {
   project?: {
     name: string;
     id?: string | number;
+    approvalDateChangeReason?: string | null;
+    fabricationDateChangeReason?: string | null;
   };
   project_id?: string | number;
   Tasks?: Array<any>;
@@ -75,7 +80,17 @@ interface Milestone {
   reason?: string;
   responses?: any[];
   currentVersionId?: string | number;
-  versions?: any[];
+  versions?: {
+    id: string | number;
+    versionNumber?: number;
+    createdAt?: string;
+    approvalDate?: string;
+    description?: string;
+    reason?: string | null;
+    approvalDateChangeReason?: string | null;
+    fabricationDateChangeReason?: string | null;
+    responses?: any[];
+  }[];
 }
 
 interface GetMilestoneByIDProps {
@@ -117,7 +132,29 @@ const GetMilestoneByID: React.FC<GetMilestoneByIDProps> = ({
     try {
       setLoading(true);
       const response = await Service.GetMilestoneById(id.toString());
-      setMilestone(response?.data || null);
+      const milestoneData = response?.data || null;
+      if (!milestoneData) {
+        setMilestone(null);
+        return;
+      }
+
+      const projectId = milestoneData.project_id || milestoneData.project?.id;
+      const project = milestoneData.project;
+      const hasProjectReasons =
+        project?.approvalDateChangeReason !== undefined &&
+        project?.fabricationDateChangeReason !== undefined;
+
+      if (projectId && !hasProjectReasons) {
+        const projectResponse = await Service.GetProjectById(
+          projectId.toString(),
+        );
+        milestoneData.project = {
+          ...project,
+          ...projectResponse?.data,
+        };
+      }
+
+      setMilestone(milestoneData);
     } catch (error) {
       console.error("Error fetching milestone:", error);
       toast.error("Failed to load milestone details");
@@ -468,12 +505,36 @@ const GetMilestoneByID: React.FC<GetMilestoneByIDProps> = ({
 
               <div className="space-y-3">
                 {[...milestone.versions]
-                  .sort((a, b) => b.versionNumber - a.versionNumber)
-                  .map((v) => {
+                  .sort(
+                    (a, b) =>
+                      (b.versionNumber || 0) - (a.versionNumber || 0),
+                  )
+                  .map((v, idx, sortedVersions) => {
                     const isCurrent =
                       String(v.id) === String(milestone.currentVersionId);
                     const isExpanded =
                       String(expandedVersionId) === String(v.id);
+                    const prevVersion = sortedVersions[idx + 1];
+                    const dateChangedFromPrev =
+                      prevVersion?.approvalDate &&
+                      v?.approvalDate &&
+                      formatDate(prevVersion.approvalDate) !==
+                        formatDate(v.approvalDate);
+                    const versionReason = (
+                      v.reason || (isCurrent ? milestone.reason : "")
+                    )?.trim();
+                    const approvalDateChangeReason = (
+                      v.approvalDateChangeReason ||
+                      (isCurrent
+                        ? milestone.project?.approvalDateChangeReason
+                        : "")
+                    )?.trim();
+                    const fabricationDateChangeReason = (
+                      v.fabricationDateChangeReason ||
+                      (isCurrent
+                        ? milestone.project?.fabricationDateChangeReason
+                        : "")
+                    )?.trim();
 
                     return (
                       <div
@@ -484,12 +545,12 @@ const GetMilestoneByID: React.FC<GetMilestoneByIDProps> = ({
                           }`}
                       >
                         <div
-                          className="flex items-center justify-between px-4 py-3 cursor-pointer"
+                          className="flex items-center justify-between gap-3 px-4 py-3 cursor-pointer flex-wrap"
                           onClick={() =>
                             setExpandedVersionId(isExpanded ? null : v.id)
                           }
                         >
-                          <div className="flex items-center gap-3">
+                          <div className="flex items-center gap-3 flex-wrap">
                             <span
                               className={`text-[10px] font-black px-3 py-1 rounded-md uppercase tracking-wider ${isCurrent
                                 ? "bg-green-600 text-white"
@@ -501,6 +562,16 @@ const GetMilestoneByID: React.FC<GetMilestoneByIDProps> = ({
                             <span className="text-[10px] text-gray-600 font-semibold flex items-center gap-1">
                               {formatDateTime(v.createdAt)}
                             </span>
+                            {v.approvalDate && (
+                              <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                                Submittal: {formatDate(v.approvalDate)}
+                              </span>
+                            )}
+                            {dateChangedFromPrev && (
+                              <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                                Changed from {formatDate(prevVersion.approvalDate)}
+                              </span>
+                            )}
                           </div>
                           <Plus
                             className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isExpanded ? "rotate-45" : ""}`}
@@ -509,17 +580,7 @@ const GetMilestoneByID: React.FC<GetMilestoneByIDProps> = ({
 
                         {isExpanded && (
                           <div className="px-4 pb-4 pt-2 border-t border-gray-100 bg-white/50 rounded-b-xl animate-in slide-in-from-top-1 duration-200">
-                            <div>
-                              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2 mt-1">
-                                Notes
-                              </p>
-                              <div
-                                className="text-sm text-gray-700 prose prose-sm max-w-none prose-p:my-1"
-                                dangerouslySetInnerHTML={{
-                                  __html: v.description,
-                                }}
-                              />
-                            </div>
+                          
                             <div>
                               <p className="text-sm font-bold text-black uppercase tracking-widest mb-2 mt-1">
                                 Submittal Date
@@ -528,6 +589,44 @@ const GetMilestoneByID: React.FC<GetMilestoneByIDProps> = ({
                                 {formatDate(v.approvalDate)}
                               </p>
                             </div>
+                            {(versionReason ||
+                              approvalDateChangeReason ||
+                              fabricationDateChangeReason) && (
+                              <div className="mt-4 space-y-3 border-t border-gray-100 pt-3">
+                                {versionReason && (
+                                  <div>
+                                    <p className="text-sm font-bold text-gray-800 uppercase tracking-widest mb-1">
+                                      {v.reason
+                                        ? "Reason of Change"
+                                        : "Milestone Reason"}
+                                    </p>
+                                    <p className="text-sm text-gray-700 whitespace-pre-wrap break-words">
+                                      {versionReason}
+                                    </p>
+                                  </div>
+                                )}
+                                {approvalDateChangeReason && (
+                                  <div>
+                                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">
+                                      Project Approval Date Change Reason
+                                    </p>
+                                    <p className="text-sm text-gray-700 whitespace-pre-wrap break-words">
+                                      {approvalDateChangeReason}
+                                    </p>
+                                  </div>
+                                )}
+                                {fabricationDateChangeReason && (
+                                  <div>
+                                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">
+                                      Project Fabrication Date Change Reason
+                                    </p>
+                                    <p className="text-sm text-gray-700 whitespace-pre-wrap break-words">
+                                      {fabricationDateChangeReason}
+                                    </p>
+                                  </div>
+                                )}
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
@@ -539,16 +638,102 @@ const GetMilestoneByID: React.FC<GetMilestoneByIDProps> = ({
 
           <div className="grid grid-cols-1 gap-8">
             <div className="space-y-8">
-              {milestone.reason && (
-                <div className="bg-red-50/50 rounded-2xl p-6 border border-red-100 shadow-sm">
-                  <h3 className="text-sm font-bold text-gray-700 mb-2 flex items-center gap-2 uppercase tracking-widest">
-                    Reason of Delay
-                  </h3>
-                  <p className="text-sm text-red-700 font-medium">
-                    {milestone.reason}
-                  </p>
-                </div>
-              )}
+              {(() => {
+                const delayInfo = getMilestoneDelayDetails([milestone])[0];
+                const approvalDateChangeReason =
+                  milestone.project?.approvalDateChangeReason?.trim();
+                const fabricationDateChangeReason =
+                  milestone.project?.fabricationDateChangeReason?.trim();
+                const hasProjectReasons =
+                  Boolean(approvalDateChangeReason) ||
+                  Boolean(fabricationDateChangeReason);
+                const showProjectReasonsHere =
+                  hasProjectReasons && !milestone.versions?.length;
+                if (!milestone.reason && !delayInfo && !showProjectReasonsHere)
+                  return null;
+
+                const heading = delayInfo?.hasDateChange && delayInfo?.isOverdue
+                  ? "Date Change & Overdue Details"
+                  : delayInfo?.hasDateChange
+                    ? "Schedule / Date Change & Delay Reason"
+                    : showProjectReasonsHere && !milestone.reason && !delayInfo
+                      ? "Project Date Change Reasons"
+                      : "Reason of Delay / Overdue";
+
+                return (
+                  <div className="bg-red-50/50 rounded-2xl p-6 border border-red-200/80 shadow-sm space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-bold text-gray-800 flex items-center gap-2 uppercase tracking-widest">
+                        <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+                        {heading}
+                      </h3>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {delayInfo?.latestVersionNumber && (
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase bg-white text-gray-700 border border-gray-200">
+                            V{delayInfo.latestVersionNumber}
+                            {delayInfo.latestVersionUpdatedAt
+                              ? ` · ${formatDateTime(delayInfo.latestVersionUpdatedAt)}`
+                              : ""}
+                          </span>
+                        )}
+                        {delayInfo?.isOverdue && (
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase bg-red-100 text-red-700 border border-red-200">
+                            +{delayInfo.plusDays} days overdue
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {delayInfo?.hasDateChange && (
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wide bg-white border border-amber-200 rounded-xl px-4 py-2.5 text-amber-900">
+                        <span className="text-gray-500">Submittal Date Changed:</span>
+                        <span className="line-through text-gray-500">
+                          {formatDate(delayInfo.previousApprovalDate || undefined)}
+                        </span>
+                        <span className="text-amber-600">&rarr;</span>
+                        <span className="font-bold text-black">
+                          {formatDate(delayInfo.currentApprovalDate || undefined)}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">
+                          {delayInfo.dateShiftDays > 0
+                            ? `+${delayInfo.dateShiftDays} days extended`
+                            : `${delayInfo.dateShiftDays} days shifted`}
+                        </span>
+                      </div>
+                    )}
+
+                    {milestone.reason && !milestone.versions?.length && (                      <div className="space-y-1">
+                        <span className="block text-[11px] font-bold uppercase tracking-wider text-gray-600">
+                          Reason
+                        </span>
+                        <p className="text-sm text-red-700 font-semibold uppercase">
+                          {milestone.reason}
+                        </p>
+                      </div>
+                    )}
+                    {showProjectReasonsHere && approvalDateChangeReason && (
+                      <div className="space-y-1">
+                        <span className="block text-[11px] font-bold uppercase tracking-wider text-gray-600">
+                          Project Approval Date Change Reason
+                        </span>
+                        <p className="text-sm text-gray-800 whitespace-pre-wrap break-words">
+                          {approvalDateChangeReason}
+                        </p>
+                      </div>
+                    )}
+                    {showProjectReasonsHere && fabricationDateChangeReason && (
+                      <div className="space-y-1">
+                        <span className="block text-[11px] font-bold uppercase tracking-wider text-gray-600">
+                          Project Fabrication Date Change Reason
+                        </span>
+                        <p className="text-sm text-gray-800 whitespace-pre-wrap break-words">
+                          {fabricationDateChangeReason}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Tasks Button */}
               {!isClient && (() => {
