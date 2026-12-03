@@ -1,7 +1,5 @@
 .chat-main-bg {
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-image: url("../../assets/background-image.jpg");
+  background-color: #f8fafc;
+  background-image: radial-gradient(rgba(100, 116, 139, 0.14) 1px, transparent 1px);
+  background-size: 18px 18px;
 }
-

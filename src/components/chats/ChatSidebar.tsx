@@ -106,47 +106,62 @@ const ChatSidebar: React.FC<Props> = ({
   };
 
   return (
-    <div className="flex flex-col h-full bg-white border-r border-gray-200 rounded-l-2xl">
+    <div className="flex flex-col h-full bg-white border-r border-gray-200">
       {/* Header */}
-      <div className="p-4 border-b bg-gray-50 flex justify-between items-center">
-        <h2 className="font-semibold text-lg">Chats</h2>
+      <div className="px-4 py-3.5 border-b border-gray-200 bg-gray-50/70 flex justify-between items-center shrink-0">
+        <h2 className="font-bold text-sm uppercase tracking-wider text-gray-800">
+          Chats
+        </h2>
+        <span className="text-[11px] font-semibold text-gray-500 tabular-nums">
+          {recentChats.length}
+        </span>
       </div>
 
       {/* Chat List */}
-      <div className="flex-1 overflow-y-auto p-2 space-y-1">
-        {recentChats.map((chat) => {
-          const isActive = activeChat?.group?.id === chat.group.id;
-          const hasUnread =
-            unreadChatIds.includes(chat.group.id) || (chat.unread ?? 0) > 0;
+      <div className="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-1.5 custom-scrollbar">
+        {recentChats.length === 0 ? (
+          <div className="py-12 text-center text-xs text-gray-400 italic">
+            No conversations found
+          </div>
+        ) : (
+          recentChats.map((chat) => {
+            const isActive = activeChat?.group?.id === chat.group.id;
+            const hasUnread =
+              unreadChatIds.includes(chat.group.id) || (chat.unread ?? 0) > 0;
 
-          return (
-            <div
-              key={chat.id}
-              onClick={() => selectChat(chat)}
-              className={`p-3 rounded-lg cursor-pointer transition ${
-                isActive ? "bg-green-100" : "hover:bg-gray-100"
-              }`}
-            >
-              <div className="flex justify-between items-center">
-                <h3 className="font-medium text-sm">{chat.group.name}</h3>
-                <span className="text-xs text-gray-700">
-                  {new Date(chat.updatedAt).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </span>
+            return (
+              <div
+                key={chat.id}
+                onClick={() => selectChat(chat)}
+                className={`p-3 rounded-xl cursor-pointer transition-colors border ${
+                  isActive
+                    ? "bg-[#6bbd45]/12 border-[#6bbd45]/30"
+                    : "border-transparent hover:bg-gray-50 hover:border-gray-200"
+                }`}
+              >
+                <div className="flex justify-between items-center gap-2">
+                  <h3 className="font-semibold text-xs sm:text-sm text-gray-900 truncate">
+                    {chat.group.name}
+                  </h3>
+                  <span className="text-[11px] text-gray-500 shrink-0 tabular-nums">
+                    {new Date(chat.updatedAt).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center mt-1 gap-2">
+                  <p className="text-xs text-gray-500 truncate normal-case">
+                    {chat.lastMessage || "No messages"}
+                  </p>
+                  {hasUnread && !isActive && (
+                    <span className="w-2 h-2 bg-[#6bbd45] rounded-full shrink-0" />
+                  )}
+                </div>
               </div>
-              <div className="flex justify-between items-center mt-1">
-                <p className="text-xs text-gray-700 truncate max-w-[140px]">
-                  {chat.lastMessage || "No messages"}
-                </p>
-                {hasUnread && !isActive && (
-                  <span className="w-2 h-2 bg-green-500 rounded-full"></span>
-                )}
-              </div>
-            </div>
-          );
-        })}
+            );
+          })
+        )}
       </div>
 
       {/* Footer Buttons */}

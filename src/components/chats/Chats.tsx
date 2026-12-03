@@ -1,4 +1,5 @@
 // src/pages/Chats.tsx
+import { MessageSquare } from "lucide-react";
 import { useState, useCallback, useEffect } from "react";
 import ChatMain from "./ChatMain";
 import ChatSidebar from "./ChatSidebar";
@@ -82,13 +83,13 @@ const Chats: React.FC<ChatsProps> = ({ projectName }) => {
     <div
       className={`flex w-full ${
         projectName
-          ? "h-[min(65vh,600px)] min-h-[360px]"
-          : "md:h-[92.5vh] h-[93vh]"
-      } overflow-y-hidden bg-gray-50 rounded-2xl`}
+          ? "h-[calc(100vh-210px)] min-h-[460px]"
+          : "md:h-[90vh] h-[88vh]"
+      } overflow-hidden bg-white border border-gray-200 rounded-2xl shadow-sm`}
     >
       {/* Desktop */}
-      <div className="hidden md:flex w-full rounded-2xl">
-        <div className={projectName ? "hidden" : "w-80 border-r"}>
+      <div className="hidden md:flex w-full h-full min-h-0">
+        <div className={projectName ? "hidden" : "w-80 shrink-0 h-full min-h-0"}>
           <ChatSidebar
             recentChats={recentChats}
             activeChat={activeChat}
@@ -101,7 +102,7 @@ const Chats: React.FC<ChatsProps> = ({ projectName }) => {
             projectName={projectName}
           />
         </div>
-        <div className="flex-1">
+        <div className="flex-1 min-w-0 h-full min-h-0 flex flex-col">
           {isAddGroupOpen ? (
             <AddChatGroup
               onClose={handleCloseAddGroup}
@@ -115,17 +116,22 @@ const Chats: React.FC<ChatsProps> = ({ projectName }) => {
               onMessageSent={handleMessageSent}
             />
           ) : (
-            <div className="flex items-center justify-center h-full text-gray-700">
-              {projectName
-                ? "No project chat group found"
-                : "Select a chat to start messaging"}
+            <div className="flex flex-col items-center justify-center h-full gap-2 text-gray-500 bg-slate-50/50">
+              <div className="p-3 rounded-full bg-white border border-gray-200 shadow-2xs">
+                <MessageSquare className="w-6 h-6 text-[#6bbd45]" />
+              </div>
+              <p className="text-sm font-semibold text-gray-700">
+                {projectName
+                  ? "No project chat group found"
+                  : "Select a chat to start messaging"}
+              </p>
             </div>
           )}
         </div>
       </div>
 
       {/* Mobile */}
-      <div className="md:hidden w-full">
+      <div className="md:hidden w-full h-full min-h-0 flex flex-col">
         {projectName ? (
           activeChat ? (
             <ChatMain
@@ -135,8 +141,13 @@ const Chats: React.FC<ChatsProps> = ({ projectName }) => {
               onMessageSent={handleMessageSent}
             />
           ) : (
-            <div className="flex items-center justify-center h-full text-gray-700">
-              No project chat group found
+            <div className="flex flex-col items-center justify-center h-full gap-2 text-gray-500 bg-slate-50/50">
+              <div className="p-3 rounded-full bg-white border border-gray-200 shadow-2xs">
+                <MessageSquare className="w-6 h-6 text-[#6bbd45]" />
+              </div>
+              <p className="text-sm font-semibold text-gray-700">
+                No project chat group found
+              </p>
             </div>
           )
         ) : isAddGroupOpen ? (
