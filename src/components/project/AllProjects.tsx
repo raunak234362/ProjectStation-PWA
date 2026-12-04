@@ -1,7 +1,19 @@
 import DataTable from "../ui/table";
 import React, { Suspense, useEffect, useState, useCallback } from "react";
+import { useSelector } from "react-redux";
 import Service from "../../api/Service";
 import { Loader2, Search, X } from "lucide-react";
+
+const normalizeManagerName = (name: string) =>
+  name.replace(/\s+/g, " ").trim().toUpperCase();
+
+const formatManagerName = (m: any) => {
+  if (!m) return "";
+  const full = `${m.firstName || ""} ${m.lastName || ""}`
+    .replace(/\s+/g, " ")
+    .trim();
+  return full || (m.username ? String(m.username).replace(/\s+/g, " ").trim() : "");
+};
 
 const GetProjectById = React.lazy(() =>
   import("./GetProjectById").then((module) => ({ default: module.default }))
@@ -23,6 +35,15 @@ const AllProjects = () => {
   const [fabricatorName, setFabricatorName] = useState<string>("");
   const [meta, setMeta] = useState<{ total: number; page: number; limit: number; totalPages: number } | null>(null);
 
+  const reduxProjects = useSelector(
+    (state: any) => state.projectInfo?.projectData || []
+  );
+  const [knownManagers, setKnownManagers] = useState<string[]>([]);
+
+  const isClientFiltered = Boolean(managerName) || statusFilter !== "ALL";
+  const requestPage = isClientFiltered ? undefined : page;
+  const requestLimit = isClientFiltered ? undefined : limit;
+
   const userRole = sessionStorage.getItem("userRole")?.toLowerCase();
   const isConnectionDesigner = userRole === "connection_designer" || userRole === "connection_designer_admin";
   const isClient = userRole === "client" || userRole === "client_admin" || userRole === "client_estimator";
@@ -40,10 +61,10 @@ const AllProjects = () => {
     try {
       setLoading(true);
       const response = await Service.GetAllProjects(
-        page,
-        limit,
+        requestPage,
+        requestLimit,
         debouncedSearch || undefined,
-        managerName || undefined,
+        undefined,
         fabricatorName || undefined,
         stage || undefined
       );
@@ -89,7 +110,7 @@ const AllProjects = () => {
     } finally {
       setLoading(false);
     }
-  }, [page, limit, debouncedSearch, stage, managerName, fabricatorName]);
+  }, [requestPage, requestLimit, debouncedSearch, stage, fabricatorName]);
 
   useEffect(() => {
     fetchProjects();
@@ -103,23 +124,59 @@ const AllProjects = () => {
   }), [projects, meta]);
 
   const filteredProjects = React.useMemo(() => {
-    if (statusFilter === "ALL") return projects;
-    return projects.filter((p) => p.status === statusFilter);
-  }, [projects, statusFilter]);
-
-  const uniqueManagers = React.useMemo(() => {
-    const managers = new Set<string>();
-    projects.forEach(p => {
-      if (p.clientProjectManagers && Array.isArray(p.clientProjectManagers)) {
-        p.clientProjectManagers.forEach((m: any) => {
-          if (m.firstName || m.lastName) {
-            managers.add(`${m.firstName || ''} ${m.lastName || ''}`.trim());
-          }
-        });
+    return projects.filter((p) => {
+      if (statusFilter !== "ALL" && p.status !== statusFilter) {
+        return false;
       }
+      if (managerName) {
+        const target = normalizeManagerName(managerName);
+        const clientManagers = Array.isArray(p.clientProjectManagers)
+          ? p.clientProjectManagers
+          : [];
+        const matchesClientManager = clientManagers.some(
+          (m: any) => normalizeManagerName(formatManagerName(m)) === target
+        );
+        if (!matchesClientManager) {
+          return false;
+        }
+      }
+      return true;
     });
-    return Array.from(managers).sort();
-  }, [projects]);
+  }, [projects, statusFilter, managerName]);
+
+  const paginatedProjects = React.useMemo(() => {
+    if (!isClientFiltered) return filteredProjects;
+    const startIndex = (page - 1) * limit;
+    return filteredProjects.slice(startIndex, startIndex + limit);
+  }, [filteredProjects, isClientFiltered, page, limit]);
+
+  useEffect(() => {
+    setKnownManagers((prev) => {
+      const map = new Map<string, string>();
+      prev.forEach((name) => {
+        const key = normalizeManagerName(name);
+        if (key) map.set(key, name);
+      });
+      [...reduxProjects, ...projects].forEach((p: any) => {
+        if (Array.isArray(p?.clientProjectManagers)) {
+          p.clientProjectManagers.forEach((m: any) => {
+            const name = formatManagerName(m);
+            const key = normalizeManagerName(name);
+            if (key && !map.has(key)) {
+              map.set(key, name);
+            }
+          });
+        }
+      });
+      const next = Array.from(map.values()).sort((a, b) => a.localeCompare(b));
+      if (prev.length === next.length && prev.every((v, i) => v === next[i])) {
+        return prev;
+      }
+      return next;
+    });
+  }, [projects, reduxProjects]);
+
+  const uniqueManagers = knownManagers;
 
 
   const handleRowClick = (row: any) => {
@@ -347,11 +404,15 @@ const AllProjects = () => {
         <div className="flex-1 min-h-0">
           <DataTable
             columns={columns}
-            data={filteredProjects}
+            data={paginatedProjects}
             onRowClick={handleRowClick}
             pageSizeOptions={[10, 25, 50, 100]}
             manualPagination={true}
-            pageCount={meta?.totalPages || 1}
+            pageCount={
+              isClientFiltered
+                ? Math.max(1, Math.ceil(filteredProjects.length / limit))
+                : meta?.totalPages || 1
+            }
             pageIndex={page - 1}
             onPageChange={(newPageIndex) => setPage(newPageIndex + 1)}
             noBorder

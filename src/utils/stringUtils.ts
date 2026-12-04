@@ -1,24 +1,49 @@
 /**
+ * Strips HTML tags and decodes HTML entities into clean, single-line plain text.
+ *
+ * @param html Raw HTML string.
+ * @returns Plain text with HTML tags removed and whitespace normalized.
+ */
+export const stripHtml = (html: string | null | undefined): string => {
+  if (!html) return "";
+  let text = String(html)
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<\/(p|div|li|h[1-6]|tr)>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ");
+
+  if (typeof DOMParser !== "undefined") {
+    try {
+      const doc = new DOMParser().parseFromString(text, "text/html");
+      text = doc.body.textContent || text;
+    } catch {
+      // Fallback to regex-stripped text
+    }
+  }
+
+  return text.replace(/\s+/g, " ").trim();
+};
+
+/**
  * Truncates a string to a specified number of words and adds an ellipsis if truncated.
  * Also strips HTML tags by default.
  *
  * @param text The string to truncate.
  * @param limit The maximum number of words to allow.
- * @param stripHtml Whether to strip HTML tags before counting words. Defaults to true.
+ * @param shouldStripHtml Whether to strip HTML tags before counting words. Defaults to true.
  * @returns The truncated string.
  */
 export const truncateWords = (
   text: string,
   limit: number,
-  stripHtml: boolean = true,
+  shouldStripHtml: boolean = true,
 ): string => {
   if (!text) return "";
 
-  let processedText = text;
-  if (stripHtml) {
-    // Replace &nbsp; with space and strip HTML tags
-    processedText = text.replace(/&nbsp;/gi, " ").replace(/<[^>]*>?/gm, "");
-  }
+  const processedText = shouldStripHtml ? stripHtml(text) : text;
 
   const words = processedText
     .trim()

@@ -9,6 +9,7 @@ import {
 } from '../../utils/openFileSecurely'
 import Button from '../fields/Button'
 import FileItem from './FileItem'
+import { stripHtml } from '../../utils/stringUtils'
 
 interface RenderFilesProps {
   files: any;
@@ -95,7 +96,7 @@ const RenderFiles: React.FC<RenderFilesProps> = ({
           originType: f.originType || (isSubmittal ? 'SUBMITTAL' : (table === 'bfa' ? 'BFA' : undefined)),
           fileCategory: f.fileCategory || (isSubmittal ? 'submittal' : (table === 'bfa' ? 'bfa' : undefined)),
           fileType: fType,
-          responseReason: f.responseReason,
+          responseReason: stripHtml(f.responseReason),
           responseStatus: f.responseStatus,
         });
       });
@@ -277,14 +278,18 @@ const RenderFiles: React.FC<RenderFilesProps> = ({
                 <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-purple-50 text-purple-700 border border-purple-200">
                   RESPONSE FILE
                 </span>
-                {file.responseReason && (
-                  <span
-                    className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-100/70 text-purple-800 border border-purple-200/60 max-w-xs truncate"
-                    title={file.responseReason}
-                  >
-                    Reason: {file.responseReason}
-                  </span>
-                )}
+                {(() => {
+                  const cleanReason = stripHtml(file.responseReason);
+                  if (!cleanReason) return null;
+                  return (
+                    <span
+                      className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-100/70 text-purple-800 border border-purple-200/60 max-w-full whitespace-normal break-words leading-snug"
+                      title={cleanReason}
+                    >
+                      Reason: {cleanReason}
+                    </span>
+                  );
+                })()}
                 {file.responseStatus && (
                   <span
                     className={`inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${

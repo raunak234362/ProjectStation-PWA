@@ -4,6 +4,7 @@ import Service from "../../../api/Service";
 import RenderFiles from "../../ui/RenderFiles";
 import { Loader2 ,Search, X, FolderOpen } from "lucide-react";
 import { useParams } from "react-router-dom";
+import { stripHtml } from "../../../utils/stringUtils";
 
 const AllDocumentsByProjectID = ({ projectId }: { projectId?: string, onAddClick?: () => void }) => {
   const { id } = useParams<{ id: string }>();
@@ -252,7 +253,7 @@ const AllDocumentsByProjectID = ({ projectId }: { projectId?: string, onAddClick
                 originType: "RESPONSE",
                 fileCategory: "response",
                 fileType: "Response File",
-                responseReason: resp.reason || resp.description || resp.responseReason || "",
+                responseReason: stripHtml(resp.reason || resp.description || resp.responseReason || ""),
                 responseStatus: resp.status || resp.responseStatus || "",
                 user: resp.user || resp.sender,
                 uploadedAt: resp.createdAt || resp.date || resp.updatedAt,
@@ -312,7 +313,7 @@ const AllDocumentsByProjectID = ({ projectId }: { projectId?: string, onAddClick
                 originType: "RESPONSE",
                 fileCategory: "response",
                 fileType: "Response File",
-                responseReason: resp.reason || resp.description || resp.responseReason || "",
+                responseReason: stripHtml(resp.reason || resp.description || resp.responseReason || ""),
                 responseStatus: resp.status || resp.responseStatus || "",
                 overrideTable: "rFIResponse",
                 overrideDocumentID: resp.id,

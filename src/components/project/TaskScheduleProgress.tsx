@@ -80,11 +80,11 @@ export const TaskScheduleProgress: React.FC<TaskScheduleProgressProps> = ({
           <span className={`text-sm font-bold tabular-nums ${percentTextColor}`}>
             {taskPercent}%
           </span>
-          {showDayCounts && (
+          {/* {showDayCounts && (
             <span className="text-[11px] font-medium text-gray-500 tabular-nums">
               ({elapsedDays}/{totalDays}d)
             </span>
-          )}
+          )} */}
         </div>
 
         <span
