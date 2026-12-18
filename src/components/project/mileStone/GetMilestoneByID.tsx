@@ -652,14 +652,6 @@ const GetMilestoneByID: React.FC<GetMilestoneByIDProps> = ({
                 if (!milestone.reason && !delayInfo && !showProjectReasonsHere)
                   return null;
 
-                const heading = delayInfo?.hasDateChange && delayInfo?.isOverdue
-                  ? "Date Change & Overdue Details"
-                  : delayInfo?.hasDateChange
-                    ? "Schedule / Date Change & Delay Reason"
-                    : showProjectReasonsHere && !milestone.reason && !delayInfo
-                      ? "Project Date Change Reasons"
-                      : "Reason of Delay / Overdue";
-
                 // return (
                 //   <div className="bg-red-50/50 rounded-2xl p-6 border border-red-200/80 shadow-sm space-y-3">
                 //     <div className="flex flex-wrap items-center justify-between gap-2">
