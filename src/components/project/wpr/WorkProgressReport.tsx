@@ -1568,15 +1568,46 @@ const WorkProgressReport = ({
       // CRITICAL: Yield to the event loop so the Toast can actually render before we lock the thread!
       await new Promise(resolve => setTimeout(resolve, 150));
 
-      // Helper to strip HTML and preserve line breaks
+      // Helper to strip HTML and preserve clean paragraph breaks
       const cleanHtmlText = (html: any) => {
         if (!html) return "—";
-        let text = String(html).replace(/<br\s*[\/]?>/gi, '\n');
-        text = text.replace(/<\/p>|<\/div>|<\/li>/gi, '\n');
-        text = text.replace(/<li>/gi, '• ');
+        let text = String(html).replace(/\r\n?/g, '\n').replace(/<br\s*[\/]?>/gi, '\n');
+        text = text.replace(/<\/(p|div|li|h[1-6]|tr)>/gi, '\n');
+        text = text.replace(/<li[^>]*>/gi, '• ');
+        text = text.replace(/&nbsp;|&#160;/gi, ' ');
         const parser = new DOMParser();
         const doc = parser.parseFromString(text, 'text/html');
-        return (doc.body.textContent || "").trim().replace(/\n{3,}/g, '\n\n') || "—";
+        const cleaned = (doc.body.textContent || "")
+          .split('\n')
+          .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+          .join('\n')
+          .replace(/\n{3,}/g, '\n\n')
+          .trim();
+        return cleaned || "—";
+      };
+
+      const formatScheduleNoteForPdf = (rawHtml: any) => {
+        const cleaned = cleanHtmlText(rawHtml);
+        if (!cleaned || cleaned === "—") return "";
+        return cleaned
+          .split(/\n{2,}/)
+          .map((para) => {
+            const lines = para.split('\n').map((l) => l.trim()).filter(Boolean);
+            const merged: string[] = [];
+            for (const line of lines) {
+              const isListOrBullet = /^(?:•|-|\*|\d+[.)])\s+/.test(line);
+              const prev = merged[merged.length - 1];
+              const prevEndsHard = prev ? /[:.!?]$/.test(prev) : true;
+              if (!prev || isListOrBullet || prevEndsHard) {
+                merged.push(line);
+              } else {
+                merged[merged.length - 1] = `${prev} ${line}`;
+              }
+            }
+            return merged.join('\n');
+          })
+          .filter(Boolean)
+          .join('\n\n');
       };
 
       // Helper to load Logo
@@ -1707,48 +1738,71 @@ const WorkProgressReport = ({
       pdf.text("2. PROJECT SCHEDULE / MILESTONES", startX, finalY);
       finalY += 10;
 
+      const STATUS_LABELS_PDF: Record<string, string> = {
+        WAITING_FOR_BFA: "WAITING FOR BFA",
+        BFA_RECEIVED: "BFA RECEIVED",
+        BFA_SENT: "BFA SENT",
+        SUBMITTED_TO_EOR: "SUBMITTED TO EOR",
+        RELEASE_FOR_FABRICATION: "RELEASE FOR FAB",
+        NOT_APPROVED: "NOT APPROVED",
+        REVISED_RESUBMITTAL: "REVISED & RESUBMITTED",
+        REVISED_RESUBMIT_FOR_FABRICATION: "REVISED & RESUB FOR FAB",
+        PENDING: "PENDING",
+        COMPLETE: "BFA - COMPLETE",
+        COMPLETED: "BFA - COMPLETE",
+        CLOSED: "BFA - COMPLETE",
+        PARTIAL: "BFA - PARTIAL",
+        SUCCESS: "BFA - SUCCESS",
+        SENT: "SENT",
+        "100%_COMPLETE": "100% COMPLETE",
+        "100%_CLOSED": "100% COMPLETE",
+      };
+
+      const STATUS_BADGE_COLORS_PDF: Record<
+        string,
+        { fill: [number, number, number]; text: [number, number, number]; border: [number, number, number] }
+      > = {
+        WAITING_FOR_BFA: { fill: [243, 232, 255], text: [126, 34, 206], border: [216, 180, 254] },
+        BFA_RECEIVED: { fill: [209, 250, 229], text: [4, 120, 87], border: [167, 243, 208] },
+        BFA_SENT: { fill: [224, 231, 255], text: [67, 56, 202], border: [199, 210, 254] },
+        SUBMITTED_TO_EOR: { fill: [219, 234, 254], text: [29, 78, 216], border: [191, 219, 254] },
+        RELEASE_FOR_FABRICATION: { fill: [220, 252, 231], text: [21, 128, 61], border: [187, 247, 208] },
+        NOT_APPROVED: { fill: [254, 226, 226], text: [185, 28, 28], border: [254, 202, 202] },
+        REVISED_RESUBMITTAL: { fill: [255, 237, 213], text: [194, 65, 12], border: [254, 215, 170] },
+        REVISED_RESUBMIT_FOR_FABRICATION: { fill: [255, 237, 213], text: [194, 65, 12], border: [254, 215, 170] },
+        PENDING: { fill: [254, 249, 195], text: [161, 98, 7], border: [254, 240, 138] },
+        COMPLETE: { fill: [204, 251, 241], text: [15, 118, 110], border: [153, 246, 228] },
+        COMPLETED: { fill: [204, 251, 241], text: [15, 118, 110], border: [153, 246, 228] },
+        CLOSED: { fill: [204, 251, 241], text: [15, 118, 110], border: [153, 246, 228] },
+        PARTIAL: { fill: [254, 243, 199], text: [180, 83, 9], border: [253, 230, 138] },
+        SUCCESS: { fill: [209, 250, 229], text: [4, 120, 87], border: [167, 243, 208] },
+        SENT: { fill: [243, 244, 246], text: [55, 65, 81], border: [229, 231, 235] },
+        "100%_COMPLETE": { fill: [209, 250, 229], text: [4, 120, 87], border: [167, 243, 208] },
+        "100%_CLOSED": { fill: [209, 250, 229], text: [4, 120, 87], border: [167, 243, 208] },
+      };
+
       const safeScheduleRows = Array.isArray(filteredScheduleRows) ? filteredScheduleRows : [];
       const pdfScheduleBody: any[] = [];
+      const pdfScheduleMeta: Array<{ statusKey: string; statusLabel: string; hasBadge: boolean; hasNote: boolean }> = [];
 
       safeScheduleRows.forEach((s: any) => {
         if (Array.isArray(s.unifiedEntries) && s.unifiedEntries.length > 0) {
           s.unifiedEntries.forEach((entry: any) => {
             const key = String(entry.status || "—").replace(/\s+/g, "_").toUpperCase();
-            const STATUS_LABELS: any = {
-              WAITING_FOR_BFA: "WAITING FOR BFA",
-              BFA_RECEIVED: "BFA RECEIVED",
-              BFA_SENT: "BFA SENT",
-              SUBMITTED_TO_EOR: "SUBMITTED TO EOR",
-              RELEASE_FOR_FABRICATION: "RELEASE FOR FAB",
-              NOT_APPROVED: "NOT APPROVED",
-              REVISED_RESUBMITTAL: "REVISED & RESUBMITTED",
-              REVISED_RESUBMIT_FOR_FABRICATION: "REVISED & RESUB FOR FAB",
-              PENDING: "PENDING",
-              COMPLETE: "BFA - COMPLETE",
-              COMPLETED: "BFA - COMPLETE",
-              CLOSED: "BFA - COMPLETE",
-              PARTIAL: "BFA - PARTIAL",
-              SUCCESS: "BFA - SUCCESS",
-              SENT: "SENT",
-              "100%_COMPLETE": "100% COMPLETE",
-              "100%_CLOSED": "100% COMPLETE",
-            };
-            const statusLabel = STATUS_LABELS[key] || (entry.status ? String(entry.status).replace(/_/g, " ") : "—");
-
-            const hasNote = entry.notes && typeof entry.notes === "string" && entry.notes !== "—" && entry.notes.trim() !== "" && !["Waiting for BFA", "BFA Received", "100% Complete"].includes(entry.notes);
-
-            let commentStr = statusLabel !== "—" ? statusLabel : "";
-            if (hasNote) {
-              const cleanedNote = cleanHtmlText(entry.notes);
-              commentStr = commentStr ? `${commentStr}\n${cleanedNote}` : cleanedNote;
-            }
-            if (!commentStr) commentStr = "—";
+            const statusLabel = STATUS_LABELS_PDF[key] || (entry.status ? String(entry.status).replace(/_/g, " ").toUpperCase() : "—");
+            const formattedNote = formatScheduleNoteForPdf(entry.notes);
+            const isPlaceholderNote = ["Waiting for BFA", "BFA Received", "100% Complete"].some(
+              (p) => p.toLowerCase() === formattedNote.toLowerCase()
+            );
+            const hasNote = Boolean(formattedNote) && !isPlaceholderNote;
+            const hasBadge = statusLabel !== "—";
 
             const ifaText = entry.ifaDate !== "—" ? `${entry.subject}\n${entry.ifaDate}` : "—";
             const bfaText = entry.bfaDate !== "—" ? `${entry.subject}\n${entry.bfaDate}` : "—";
             const ifcText = entry.ifcDate !== "—" ? `${entry.subject}\n${entry.ifcDate}` : "—";
             const corText = entry.corDate !== "—" ? `${entry.subject}\n${entry.corDate}` : "—";
 
+            pdfScheduleMeta.push({ statusKey: key, statusLabel, hasBadge, hasNote });
             pdfScheduleBody.push([
               s?.phase || "—",
               s?.startDate || "—",
@@ -1756,11 +1810,17 @@ const WorkProgressReport = ({
               bfaText,
               ifcText,
               corText,
-              commentStr
+              hasNote ? formattedNote.toUpperCase() : hasBadge ? "" : "—"
             ]);
           });
         } else {
-          let commentText = cleanHtmlText(s?.comments);
+          const key = String(s?.submittalStatus || "—").replace(/\s+/g, "_").toUpperCase();
+          const statusLabel = STATUS_LABELS_PDF[key] || (s?.submittalStatus ? String(s.submittalStatus).replace(/_/g, " ").toUpperCase() : "—");
+          const formattedNote = formatScheduleNoteForPdf(s?.comments);
+          const hasNote = Boolean(formattedNote);
+          const hasBadge = statusLabel !== "—";
+
+          pdfScheduleMeta.push({ statusKey: key, statusLabel, hasBadge, hasNote });
           pdfScheduleBody.push([
             s?.phase || "—",
             s?.startDate || "—",
@@ -1768,18 +1828,70 @@ const WorkProgressReport = ({
             s?.bfaRecdDate || "—",
             s?.ifcSubDate || "—",
             s?.corSubDate || "—",
-            commentText || "—"
+            hasNote ? formattedNote.toUpperCase() : hasBadge ? "" : "—"
           ]);
         }
       });
 
       autoTable(pdf, {
         startY: finalY,
+        margin: { left: startX, right: startX },
         theme: 'grid',
-        styles: { fontSize: 7, cellPadding: 3, overflow: 'linebreak', textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.5 },
+        styles: { fontSize: 7, cellPadding: 3.5, overflow: 'linebreak', valign: 'top', textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.5 },
         headStyles: { fillColor: [241, 245, 249], textColor: [0, 0, 0], fontStyle: 'bold' },
+        columnStyles: {
+          0: { cellWidth: 92, fontStyle: 'bold' },
+          1: { cellWidth: 56, fontStyle: 'bold' },
+          2: { cellWidth: 148 },
+          3: { cellWidth: 74 },
+          4: { cellWidth: 74 },
+          5: { cellWidth: 88 },
+          6: { cellWidth: 228 },
+        },
         head: [["Phase / Subject", "Start Date", "IFA - Submittal Date", "BFA - Recd Date", "IFC - Sub Date", "COR Drawing Submittal Date", "Status & Comment"]],
         body: pdfScheduleBody,
+        didParseCell: (data: any) => {
+          if (data.section === 'body' && data.column.index === 6) {
+            const metaRow = pdfScheduleMeta[data.row.index];
+            if (metaRow?.hasBadge) {
+              data.cell.styles.cellPadding = {
+                top: 20,
+                right: 5,
+                bottom: metaRow.hasNote ? 5 : 4,
+                left: 5,
+              };
+              data.cell.styles.minCellHeight = 20;
+              data.cell.styles.textColor = [55, 65, 81];
+            }
+          }
+        },
+        didDrawCell: (data: any) => {
+          if (data.section === 'body' && data.column.index === 6 && data.cell.height >= 16) {
+            const metaRow = pdfScheduleMeta[data.row.index];
+            if (metaRow?.hasBadge) {
+              const badgeStyle = STATUS_BADGE_COLORS_PDF[metaRow.statusKey] || {
+                fill: [243, 244, 246],
+                text: [75, 85, 99],
+                border: [229, 231, 235],
+              };
+              pdf.saveGraphicsState();
+              pdf.setFont('helvetica', 'bold');
+              pdf.setFontSize(6);
+              const padX = 4;
+              const badgeH = 10.5;
+              const badgeW = Math.min(data.cell.width - 10, pdf.getTextWidth(metaRow.statusLabel) + padX * 2);
+              const badgeX = data.cell.x + 5;
+              const badgeY = data.cell.y + 4;
+              pdf.setFillColor(...badgeStyle.fill);
+              pdf.setDrawColor(...badgeStyle.border);
+              pdf.setLineWidth(0.5);
+              pdf.roundedRect(badgeX, badgeY, badgeW, badgeH, 1, 1, 'FD');
+              pdf.setTextColor(...badgeStyle.text);
+              pdf.text(metaRow.statusLabel, badgeX + padX, badgeY + 7.2);
+              pdf.restoreGraphicsState();
+            }
+          }
+        },
       });
       finalY = (pdf as any).lastAutoTable.finalY + 20;
 

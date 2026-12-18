@@ -36,11 +36,16 @@ const CODetailsRoute = lazy(() => import("../components/co/CODetailsRoute"));
 const InternalRFQDetailsRoute = lazy(() => import("../components/rfq/InternalRFQDetailsRoute"));
 const CDQuotaDetailsRoute = lazy(() => import("../components/connectionDesigner/CDQuotaDetailsRoute"));
 const CDRFQDetailsRoute = lazy(() => import("../components/connectionDesigner/CDRFQDetailsRoute"));
+const PublicProposalPage = lazy(() => import("../pages/PublicProposalPage"));
 
 const routes = [
   { path: "/", Component: Login },
   { path: "/login", Component: Login },
   { path: "/verify-challenge", Component: OTPVerification },
+  { path: "/proposal/:token", Component: PublicProposalPage },
+  { path: "/public/proposal/:token", Component: PublicProposalPage },
+  { path: "/public/proposals/:token", Component: PublicProposalPage },
+  { path: "/share/proposal/:token", Component: PublicProposalPage },
   { path: "/rfi/:id", Component: RFIDetailsRoute },
   { path: "/rfq/:id", Component: RFQDetailsRoute },
   { path: "/submittals/:id", Component: SubmittalDetailsRoute },

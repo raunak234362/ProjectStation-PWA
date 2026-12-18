@@ -38,14 +38,19 @@ const Login = () => {
   }, [navigate, searchParams]);
 
   const Submit = async (data: AuthInterface) => {
-    if (data.username?.trim().toUpperCase() === "WBT-005") {
+    const normalizedData = {
+      ...data,
+      username: data.username.trim(),
+    };
+
+    if (normalizedData.username.toUpperCase() === "WBT-005") {
       toast.error("Please use Task Matrix");
       alert("Please use Task Matrix");
       return;
     }
 
     try {
-      const userLogin = await AuthService.login(data);
+      const userLogin = await AuthService.login(normalizedData);
       // Check if OTP verification is required
       if (
         userLogin?.requiresVerification ||

@@ -3905,5 +3905,142 @@ class Service {
     return `${baseURL}bfa/viewFile/${bfaId}/${versionId}/${fileId}`;
   }
 
+  static async _request<T>(
+    requestPromise: Promise<{ data: T }>,
+    errorMessage: string,
+  ): Promise<T> {
+    try {
+      const response = await requestPromise;
+      return response.data;
+    } catch (error) {
+      console.error(errorMessage, error);
+      throw error;
+    }
+  }
+
+  static async createProposalLink(
+    rfqId: string,
+    data: Record<string, unknown> = {},
+  ) {
+    return Service._request(
+      api.post(`rfq/${encodeURIComponent(rfqId)}/proposal-links`, data, {
+        headers: { "Content-Type": "application/json" },
+      }),
+      "Error creating proposal share link:",
+    );
+  }
+
+  static async addProposal(
+    rfqIdOrData: string | Record<string, unknown>,
+    dataOrRfqId: Record<string, unknown> | string = {},
+  ) {
+    const payloadFirst =
+      typeof rfqIdOrData === "object" && rfqIdOrData !== null;
+    const rfqId = payloadFirst ? dataOrRfqId : rfqIdOrData;
+    const data = payloadFirst
+      ? rfqIdOrData
+      : typeof dataOrRfqId === "object"
+        ? dataOrRfqId
+        : {};
+
+    if (typeof rfqId !== "string" || !rfqId) {
+      throw new Error("An RFQ ID is required to create a proposal link.");
+    }
+    return Service.createProposalLink(rfqId, data);
+  }
+
+  static async getProposalLinks(rfqId: string) {
+    return Service._request(
+      api.get(`rfq/${encodeURIComponent(rfqId)}/proposal-links`),
+      "Error fetching proposal share links:",
+    );
+  }
+
+  static async getPublicProposal(token: string) {
+    return Service._request(
+      api.get(`public/proposals/${encodeURIComponent(token)}`),
+      "Error fetching public proposal preview:",
+    );
+  }
+
+  static async viewPublicProposalFile(token: string) {
+    return Service._request(
+      api.get(`public/proposals/${encodeURIComponent(token)}/file`, {
+        responseType: "blob",
+      }),
+      "Error streaming public proposal file:",
+    );
+  }
+
+  static async downloadPublicProposalFile(token: string) {
+    return Service._request(
+      api.get(`public/proposals/${encodeURIComponent(token)}/download`, {
+        responseType: "blob",
+      }),
+      "Error downloading public proposal file:",
+    );
+  }
+
+  static async signPublicProposal(
+    token: string,
+    data: Record<string, unknown> = {},
+  ) {
+    return Service._request(
+      api.post(`public/proposals/${encodeURIComponent(token)}/sign`, data, {
+        headers: { "Content-Type": "application/json" },
+      }),
+      "Error signing public proposal:",
+    );
+  }
+
+  static async declinePublicProposal(
+    token: string,
+    data: Record<string, unknown> = {},
+  ) {
+    return Service._request(
+      api.post(`public/proposals/${encodeURIComponent(token)}/decline`, data, {
+        headers: { "Content-Type": "application/json" },
+      }),
+      "Error declining public proposal:",
+    );
+  }
+
+  static async requestProposalSigningPermission(
+    token: string,
+    data: Record<string, unknown> = {},
+  ) {
+    return Service._request(
+      api.post(
+        `public/proposals/${encodeURIComponent(token)}/permission-tickets`,
+        data,
+        { headers: { "Content-Type": "application/json" } },
+      ),
+      "Error requesting proposal signing permission:",
+    );
+  }
+
+  static async getProposalPermissionTickets(
+    params: Record<string, string | number | boolean> = {},
+  ) {
+    return Service._request(
+      api.get("permission-tickets", { params }),
+      "Error fetching proposal signing permission tickets:",
+    );
+  }
+
+  static async reviewProposalPermissionTicket(
+    ticketId: string,
+    data: Record<string, unknown> = {},
+  ) {
+    return Service._request(
+      api.patch(
+        `permission-tickets/${encodeURIComponent(ticketId)}`,
+        data,
+        { headers: { "Content-Type": "application/json" } },
+      ),
+      "Error reviewing proposal signing permission ticket:",
+    );
+  }
+
 }
 export default Service;

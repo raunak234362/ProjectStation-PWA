@@ -13,6 +13,16 @@ if (import.meta.env.PROD) {
   disableDevToolsInProduction();
 }
 
+const hashRoute = window.location.hash.slice(1);
+if (hashRoute.startsWith("/public/proposals/")) {
+  const proposalUrl = new URL(hashRoute, window.location.origin);
+  window.history.replaceState(
+    null,
+    "",
+    `${proposalUrl.pathname}${proposalUrl.search}`,
+  );
+}
+
 // Define the router configuration
 const router = createBrowserRouter(routes);
 

@@ -48,7 +48,15 @@ instance.interceptors.response.use(
     // Global 401: Unauthorized session
     if (status === 401) {
       sessionStorage.clear();
-      if (window.location.pathname !== "/" && window.location.pathname !== "/login") {
+      const isPublicProposal =
+        window.location.pathname.startsWith("/proposal/") ||
+        window.location.pathname.startsWith("/public/proposal/") ||
+        window.location.pathname.startsWith("/share/proposal/");
+      if (
+        !isPublicProposal &&
+        window.location.pathname !== "/" &&
+        window.location.pathname !== "/login"
+      ) {
         const targetUrl = window.location.pathname + window.location.search;
         window.location.href = `/?redirect=${encodeURIComponent(targetUrl)}`;
       }
